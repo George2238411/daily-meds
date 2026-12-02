@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أدويتي</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f7faf6;color:#14532d;font-size:22px}
+h1{margin:0;background:#14532d;color:#fff;padding:18px;text-align:center;font-size:30px}
+.pad{padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.btn{display:flex;align-items:center;justify-content:center;min-height:76px;font-size:26px;font-weight:bold;border:3px solid #14532d;border-radius:16px;background:#fff;color:#14532d;font-family:inherit;cursor:pointer;padding:8px;text-decoration:none;text-align:center;width:100%}
+.btn:active{background:#14532d;color:#fff}
+.main{background:#14532d;color:#fff}
+.main:active{background:#fff;color:#14532d}
+.sm{min-height:56px;font-size:22px;padding:6px 14px;flex:1;width:auto}
+.on{background:#bfe3c9}
+.back{background:#eef5ee}
+input,textarea{font-family:inherit;font-size:24px;padding:12px;border:3px solid #14532d;border-radius:12px;background:#fff;color:#14532d;width:100%}
+textarea{min-height:140px;font-size:18px}
+.card{background:#fff;border:3px solid #14532d;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.name{font-size:26px;font-weight:bold;flex:1 1 100%}
+.dose{font-size:20px;font-weight:normal}
+.note{font-size:20px;text-align:center;padding:4px 8px}
+.cat{font-size:24px;font-weight:bold;background:#14532d;color:#fff;padding:8px 14px;border-radius:12px}
+.warn{background:#fff7d6;border:2px solid #c9a227;border-radius:12px;padding:10px;font-size:20px;color:#14532d}
+.out{border-color:#b23a3a}
+.badge{display:inline-block;font-size:19px;font-weight:bold;border-radius:10px;padding:4px 10px;border:2px solid #14532d;background:#fff}
+.b-m{background:#fde68a}.b-n{background:#fdba74}.b-e{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+.b-before{background:#dbeafe;border-color:#1d4ed8;color:#1e3a8a}.b-after{background:#dcfce7;border-color:#15803d;color:#14532d}
+.slot{font-size:26px;font-weight:bold;padding:10px 14px;border-radius:12px;display:flex;justify-content:space-between}
+.s-m{background:#fde68a}.s-n{background:#fdba74}.s-e{background:#1e3a5f;color:#fff}.s-x{background:#e5e7eb}
+.qty{font-size:28px;font-weight:bold;min-width:50px;text-align:center}
+</style>
+</head>
+<body>
+<h1>أدويتي</h1>
+<div id="app" class="pad"></div>
+<script>
+(function(){
+var KEY='meds.v1';
+function fresh(){return {v:1,cats:['أدوية يومية','قلب','أسنان','التهابات','دراع وضهر'].map(function(n,i){return {id:'c'+i,name:n}}),meds:[],ph:[{name:'',num:''},{name:'',num:''}]}}
+function valid(d){return d&&d.v===1&&Array.isArray(d.cats)&&Array.isArray(d.meds)&&Array.isArray(d.ph)}
+var data=fresh(), storeOk=true, storeMsg='';
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(valid(p))data=p}}catch(e){storeOk=false}
+function norm(d){d.meds.forEach(function(m){delete m.dose;if(!m.t)m.t={m:false,n:false,e:false};if(m.daily===undefined)m.daily=false;if(m.food===undefined)m.food=''});return d}
+data=norm(data);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));storeOk=true}catch(e){storeOk=false}}
+function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4)}
+function b64(bytes){var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64(t){var s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+async function pipe(bytes,stream){var out=new Blob([bytes]).stream().pipeThrough(stream);return new Uint8Array(await new Response(out).arrayBuffer())}
+async function encode(d){var raw=new TextEncoder().encode(JSON.stringify(d));try{if(window.CompressionStream)return 'z.'+b64(await pipe(raw,new CompressionStream('deflate-raw')))}catch(e){}return 'j.'+b64(raw)}
+async function decode(code){var t=String(code).trim().replace(/^.*[#&]d=/,'');var k=t.slice(0,2),b=unb64(t.slice(2));if(k==='z.')b=await pipe(b,new DecompressionStream('deflate-raw'));else if(k!=='j.')throw new Error('bad');var d=JSON.parse(new TextDecoder().decode(b));if(!valid(d))throw new Error('bad');return norm(d)}
+function waNum(n){var d=String(n).replace(/[^\d+]/g,'');if(d[0]==='+')return d.slice(1).replace(/\D/g,'');d=d.replace(/\D/g,'');if(d.indexOf('00')===0)return d.slice(2);if(d[0]==='0')return '20'+d.slice(1);return d}
+function h(tag,attrs){var e=document.createElement(tag);attrs=attrs||{};for(var k in attrs){var v=attrs[k];if(k==='class')e.className=v;else if(k.indexOf('on')===0)e[k]=v;else if(k==='value')e.value=v;else e.setAttribute(k,v)}
+for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c===null||c===false||c===undefined)continue;e.appendChild(typeof c==='string'?document.createTextNode(c):c)}return e}
+var SLOTS=[['m','صباحًا'],['n','ظهرًا'],['e','ليلًا']];
+var scr='home',msg='',confirmId='',editId='',tmp={name:'',cat:'',daily:true,t:{m:false,n:false,e:false},food:'',nn:'',sel:0,code:'',paste:''};
+function go(s){scr=s;msg='';confirmId='';window.scrollTo(0,0);render()}
+function mod(fn){fn();save();render()}
+function backBtn(){return h('button',{class:'btn back',type:'button',onclick:function(){go('home')}},'→ رجوع')}
+function btn(label,cls,fn){return h('button',{class:'btn '+(cls||''),type:'button',onclick:fn},label)}
+function inp(ph,key,extra){var e=h('input',Object.assign({placeholder:ph,value:tmp[key]},extra||{}));e.oninput=function(){tmp[key]=e.value};return e}
+
+function home(){var out=data.meds.filter(function(m){return m.out}).length;
+return [btn('أدويتي اليومية','main',function(){go('daily')}),btn('كل الأدوية (إضافة وتعديل)','main',function(){go('meds')}),btn('طلب من الصيدلية'+(out?' ('+out+' خلصوا)':''),'',function(){go('order')}),btn('الأقسام','',function(){go('cats')}),btn('أرقام الصيدليات','',function(){go('ph')}),btn('احفظ نسختي / استرجاع','',function(){go('backup')})]}
+function foodLabel(f){return f==='before'?'قبل الأكل':f==='after'?'بعد الأكل':''}
+function badges(m){var r=[];SLOTS.forEach(function(x){if(m.t[x[0]])r.push(h('span',{class:'badge b-'+x[0]},x[1]))});if(m.food)r.push(h('span',{class:'badge b-'+m.food},foodLabel(m.food)));return r}
+function daily(){
+var parts=[backBtn()];
+var dm=data.meds.filter(function(m){return m.daily});
+if(!dm.length)parts.push(h('div',{class:'note'},'مفيش أدوية يومية لسه. من "كل الأدوية" ضيف دواء واختار "يومي".'));
+var groups=SLOTS.map(function(x){return {k:x[0],label:x[1],list:dm.filter(function(m){return m.t[x[0]]})}});
+groups.push({k:'x',label:'من غير ميعاد محدد',list:dm.filter(function(m){return !m.t.m&&!m.t.n&&!m.t.e})});
+groups.forEach(function(g){if(!g.list.length)return;
+ parts.push(h('div',{class:'slot s-'+g.k},h('span',{},g.label),h('span',{},String(g.list.length))));
+ g.list.forEach(function(m){parts.push(h('div',{class:'card'+(m.out?' out':'')},h('div',{class:'name'},m.name),
+  h('div',{class:'row'},m.food?h('span',{class:'badge b-'+m.food},foodLabel(m.food)):h('span',{class:'dose'},'قبل/بعد الأكل: مش محدد')),
+  btn(m.out?'خلص ✓':'خلص','sm'+(m.out?' on':''),function(){mod(function(){m.out=!m.out;m.pick=m.out})})))})});
+parts.push(h('div',{class:'cat'},'طلب من الصيدلية'));
+return parts.concat(orderParts())}
+
+function medControls(o,onchange){
+return h('div',{class:'card',style:'background:#f3f8f3'},
+ h('div',{class:'row'},btn('يومي ✓','sm'+(o.daily?' on':''),function(){o.daily=!o.daily;onchange()}),btn('مش يومي','sm'+(!o.daily?' on':''),function(){o.daily=false;onchange()})),
+ h('div',{class:'row'},SLOTS.map(function(x){return btn(x[1],'sm'+(o.t[x[0]]?' on':''),function(){o.t[x[0]]=!o.t[x[0]];onchange()})})),
+ h('div',{class:'row'},[['before','قبل الأكل'],['after','بعد الأكل'],['','مش فارق']].map(function(x){return btn(x[1],'sm'+(o.food===x[0]?' on':''),function(){o.food=x[0];onchange()})})))}
+
+function meds(){
+if(!tmp.cat||!data.cats.some(function(c){return c.id===tmp.cat}))tmp.cat=data.cats[0]?data.cats[0].id:'';
+var add=h('div',{class:'card'},h('b',{},'إضافة دواء'),inp('اسم الدواء','name'),
+ h('div',{class:'row'},data.cats.map(function(c){return btn(c.name,'sm'+(tmp.cat===c.id?' on':''),function(){tmp.cat=c.id;render()})})),
+ !data.cats.length&&h('div',{class:'warn'},'ضيف قسم الأول من "الأقسام"'),
+ medControls(tmp,render),
+ btn('أضف','main',function(){if(!tmp.name.trim()||!tmp.cat)return;mod(function(){data.meds.push({id:uid(),name:tmp.name.trim(),cat:tmp.cat,daily:tmp.daily,t:{m:tmp.t.m,n:tmp.t.n,e:tmp.t.e},food:tmp.food,out:false,pick:false,qty:1,unit:'شريط'});tmp.name='';tmp.t={m:false,n:false,e:false};tmp.food=''})}));
+var parts=[backBtn(),add];
+data.cats.forEach(function(c){var list=data.meds.filter(function(m){return m.cat===c.id});
+ parts.push(h('div',{class:'cat'},c.name));
+ if(!list.length)parts.push(h('div',{class:'note'},'مفيش أدوية في القسم ده'));
+ list.forEach(function(m){var ed=editId===m.id;parts.push(h('div',{class:'card'+(m.out?' out':'')},
+  h('div',{class:'name'},m.name),
+  h('div',{class:'row'},m.daily?h('span',{class:'badge'},'يومي'):null,badges(m)),
+  h('div',{class:'row'},
+   btn(m.out?'خلص ✓':'خلص','sm'+(m.out?' on':''),function(){mod(function(){m.out=!m.out;m.pick=m.out})}),
+   btn(ed?'تمام':'عدّل','sm',function(){editId=ed?'':m.id;render()}),
+   confirmId===m.id?btn('أكيد امسح','sm main',function(){mod(function(){data.meds=data.meds.filter(function(x){return x.id!==m.id});confirmId=''})}):btn('امسح','sm',function(){confirmId=m.id;render()})),
+  ed?(function(){var n=h('input',{value:m.name});n.oninput=function(){m.name=n.value;save()};return h('div',{class:'row',style:'flex-direction:column;align-items:stretch'},n,medControls(m,function(){save();render()}))})():null))})});
+if(data.meds.some(function(m){return !data.cats.some(function(c){return c.id===m.cat})}))parts.push(h('div',{class:'warn'},'فيه أدوية قسمها اتمسح'));
+return parts}
+
+function order(){return [backBtn()].concat(orderParts())}
+function orderParts(){
+var out=data.meds.filter(function(m){return m.out});
+var phs=data.ph.map(function(p,i){return {name:p.name,num:p.num,i:i}}).filter(function(p){return waNum(p.num).length>=8});
+var chosen=out.filter(function(m){return m.pick});
+var text=chosen.length?'السلام عليكم، محتاج الأدوية دي:\n'+chosen.map(function(m,i){return (i+1)+'. '+m.name+' - '+m.qty+' '+m.unit}).join('\n')+'\nشكرا':'';
+var ph=phs[Math.min(tmp.sel,phs.length-1)];
+var parts=[];
+if(!out.length)parts.push(h('div',{class:'note'},'مفيش أدوية خلصانة. من "أدويتي" اضغط "خلص" على الدواء اللي ناقص.'));
+out.forEach(function(m){parts.push(h('div',{class:'card'},
+ btn((m.pick?'✓ ':'')+m.name,m.pick?'on':'',function(){mod(function(){m.pick=!m.pick})}),
+ m.pick?h('div',{class:'row'},btn('−','sm',function(){mod(function(){m.qty=Math.max(1,m.qty-1)})}),h('div',{class:'qty'},String(m.qty)),btn('+','sm',function(){mod(function(){m.qty=Math.min(99,m.qty+1)})}),
+  ['شريط','علبة'].map(function(u){return btn(u,'sm'+(m.unit===u?' on':''),function(){mod(function(){m.unit=u})})})):null))});
+if(text){parts.push(h('div',{class:'card'},h('b',{},'الرسالة'),h('div',{style:'white-space:pre-wrap'},text),
+ phs.length>1?h('div',{class:'row'},phs.map(function(p,k){return btn(p.name||p.num,'sm'+(k===tmp.sel?' on':''),function(){tmp.sel=k;render()})})):null,
+ ph?h('a',{class:'btn main',href:'https://wa.me/'+waNum(ph.num)+'?text='+encodeURIComponent(text),target:'_blank',rel:'noreferrer'},'جهّز الرسالة في واتساب'+(ph.name?' لـ '+ph.name:'')):h('div',{class:'warn'},'اكتب رقم صيدلية من "أرقام الصيدليات" الأول'),
+ h('div',{class:'note'},'هيفتح واتساب والرسالة مكتوبة، وانت اللي تضغط إرسال')))}
+return parts}
+
+function cats(){
+var parts=[backBtn(),h('div',{class:'card'},h('b',{},'قسم جديد'),inp('اسم القسم','nn'),btn('أضف','main',function(){if(!tmp.nn.trim())return;mod(function(){data.cats.push({id:uid(),name:tmp.nn.trim()});tmp.nn=''})}))];
+data.cats.forEach(function(c){var e=h('input',{value:c.name});e.oninput=function(){c.name=e.value;save()};
+ parts.push(h('div',{class:'card'},e,confirmId===c.id?btn('أكيد امسح القسم','main',function(){mod(function(){data.cats=data.cats.filter(function(x){return x.id!==c.id});confirmId=''})}):
+  btn('امسح القسم','sm',function(){if(data.meds.some(function(m){return m.cat===c.id})){msg='القسم "'+c.name+'" فيه أدوية. امسحها الأول.';render()}else{msg='';confirmId=c.id;render()}})))});
+if(msg)parts.push(h('div',{class:'warn'},msg));
+parts.push(h('div',{class:'note'},'تغيير الاسم بيتحفظ لوحده'));return parts}
+
+function phs(){var parts=[backBtn()];
+data.ph.slice(0,2).forEach(function(p,i){var n=h('input',{placeholder:'الاسم',value:p.name});n.oninput=function(){p.name=n.value;save()};
+ var t=h('input',{placeholder:'رقم واتساب (مثال 01012345678)',value:p.num,inputmode:'tel',dir:'ltr'});t.oninput=function(){p.num=t.value;save()};
+ parts.push(h('div',{class:'card'},h('b',{},'صيدلية '+(i+1)),n,t))});
+parts.push(h('div',{class:'note'},'الأرقام بتتحفظ على موبايلك بس. الرقم اللي بيبدأ بـ 0 بيتحول لـ 20 تلقائي.'));return parts}
+
+function copyText(t){return (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(function(){msg='اتنسخ'},function(){msg='النسخ ماشتغلش، حدد الكود ونسخه بإيدك'}).then(render)}
+function backup(){
+var parts=[backBtn()];
+var card=h('div',{class:'card'},h('b',{},'نسخة احتياطية'),h('div',{class:'note'},'البيانات بتتحفظ لوحدها على الموبايل ده. النسخة دي للطوارئ: لو غيرت الموبايل أو مسحت بيانات المتصفح.'));
+var ta=h('textarea',{readonly:'readonly',dir:'ltr'});
+card.appendChild(btn('اعمل كود النسخة','main',function(){encode(data).then(function(c){tmp.code=c;render()})}));
+if(tmp.code){ta.value=tmp.code;var link=location.href.split('#')[0]+'#d='+tmp.code;
+ card.appendChild(h('a',{class:'btn main',href:'https://wa.me/?text='+encodeURIComponent('نسختي من أدويتي (الرابط بيرجّع كل حاجة):\n'+link),target:'_blank',rel:'noreferrer'},'ابعت الرابط على واتساب'));
+ card.appendChild(btn('انسخ الرابط','',function(){copyText(link)}));
+ card.appendChild(btn('انسخ الكود بس','',function(){copyText(tmp.code)}));
+ card.appendChild(btn('نزّل ملف','',function(){var a=h('a',{href:URL.createObjectURL(new Blob([tmp.code],{type:'text/plain'})),download:'adwiyati-backup.txt'});document.body.appendChild(a);a.click();a.remove()}));
+ card.appendChild(ta);card.appendChild(h('div',{class:'note'},'الرابط فيه أسماء أدويتك. احفظه في مكان تثق فيه.'))}
+parts.push(card);
+var pa=h('textarea',{dir:'ltr',placeholder:'الصق الرابط أو الكود هنا'});pa.value=tmp.paste;pa.oninput=function(){tmp.paste=pa.value};
+var fi=h('input',{type:'file',accept:'.txt,.json,text/plain'});fi.onchange=function(){var f=fi.files[0];if(!f)return;var r=new FileReader();r.onload=function(){restore(String(r.result))};r.readAsText(f)};
+parts.push(h('div',{class:'card'},h('b',{},'استرجاع'),pa,btn('استرجع','main',function(){restore(tmp.paste)}),fi));
+if(msg)parts.push(h('div',{class:'warn'},msg));return parts}
+function restore(t){decode(t).then(function(d){data=d;save();tmp.paste='';msg='تم الاسترجاع';render()},function(){msg='الكود أو الرابط مش سليم';render()})}
+
+function render(){var app=document.getElementById('app');app.textContent='';
+ var parts={home:home,daily:daily,meds:meds,order:order,cats:cats,ph:phs,backup:backup}[scr]();
+ parts.forEach(function(p){if(p)app.appendChild(p)});
+ if(!storeOk)app.appendChild(h('div',{class:'warn'},'المتصفح مش بيسمح بالحفظ التلقائي (يمكن وضع التصفح الخاص). استخدم "احفظ نسختي".'));
+ if(msg&&scr!=='backup'&&scr!=='cats')app.appendChild(h('div',{class:'note'},msg))}
+
+var m=/[#&]d=([^&]+)/.exec(location.hash);
+if(m){var hc=m[1];history.replaceState(null,'',location.pathname+location.search);
+ var box=document.getElementById('app');
+ decode(hc).then(function(d){if(confirm('لقيت نسخة محفوظة في الرابط. أسترجعها؟ (هتحل محل اللي موجود دلوقتي)')){data=d;save()}render()},function(){render()})}
+else render();
+})();
+</script>
+</body>
+</html>
