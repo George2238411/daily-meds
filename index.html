@@ -58,6 +58,7 @@ function h(tag,attrs){var e=document.createElement(tag);attrs=attrs||{};for(var 
 function add(c){if(c===null||c===false||c===undefined)return;if(Array.isArray(c)){c.forEach(add);return}e.appendChild(typeof c==='string'?document.createTextNode(c):c)}
 for(var i=2;i<arguments.length;i++)add(arguments[i]);return e}
 var SLOTS=[['m','صباحًا'],['n','ظهرًا'],['e','ليلًا']];
+var pending=null;
 var scr='home',msg='',confirmId='',editId='',tmp={name:'',cat:'',daily:true,t:{m:false,n:false,e:false},food:'',nn:'',sel:0,code:'',paste:''};
 function go(s){scr=s;msg='';confirmId='';window.scrollTo(0,0);render()}
 function mod(fn){fn();save();render()}
@@ -164,6 +165,7 @@ if(msg)parts.push(h('div',{class:'warn'},msg));return parts}
 function restore(t){decode(t).then(function(d){data=d;save();tmp.paste='';msg='تم الاسترجاع';render()},function(){msg='الكود أو الرابط مش سليم';render()})}
 
 function render(){var app=document.getElementById('app');app.textContent='';
+ if(pending)app.appendChild(h('div',{class:'warn'},'لقيت نسخة محفوظة في الرابط.'+(data.meds.length?' لو استرجعتها هتحل محل الأدوية اللي موجودة دلوقتي.':''),h('div',{class:'row'},btn('استرجع النسخة','sm main',function(){data=pending;pending=null;save();msg='تم الاسترجاع';render()}),btn('لا','sm',function(){pending=null;render()}))));
  var parts={home:home,daily:daily,meds:meds,order:order,cats:cats,ph:phs,backup:backup}[scr]();
  parts.forEach(function(p){if(p)app.appendChild(p)});
  if(!storeOk)app.appendChild(h('div',{class:'warn'},'المتصفح مش بيسمح بالحفظ التلقائي (يمكن وضع التصفح الخاص). استخدم "احفظ نسختي".'));
@@ -171,8 +173,7 @@ function render(){var app=document.getElementById('app');app.textContent='';
 
 var m=/[#&]d=([^&]+)/.exec(location.hash);
 if(m){var hc=m[1];history.replaceState(null,'',location.pathname+location.search);
- var box=document.getElementById('app');
- decode(hc).then(function(d){if(confirm('لقيت نسخة محفوظة في الرابط. أسترجعها؟ (هتحل محل اللي موجود دلوقتي)')){data=d;save()}render()},function(){render()})}
+ decode(hc).then(function(d){pending=d;render()},function(){msg='رابط النسخة مش سليم';render()})}
 else render();
 })();
 </script>
