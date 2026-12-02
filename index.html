@@ -55,7 +55,8 @@ async function encode(d){var raw=new TextEncoder().encode(JSON.stringify(d));try
 async function decode(code){var t=String(code).trim().replace(/^.*[#&]d=/,'');var k=t.slice(0,2),b=unb64(t.slice(2));if(k==='z.')b=await pipe(b,new DecompressionStream('deflate-raw'));else if(k!=='j.')throw new Error('bad');var d=JSON.parse(new TextDecoder().decode(b));if(!valid(d))throw new Error('bad');return norm(d)}
 function waNum(n){var d=String(n).replace(/[^\d+]/g,'');if(d[0]==='+')return d.slice(1).replace(/\D/g,'');d=d.replace(/\D/g,'');if(d.indexOf('00')===0)return d.slice(2);if(d[0]==='0')return '20'+d.slice(1);return d}
 function h(tag,attrs){var e=document.createElement(tag);attrs=attrs||{};for(var k in attrs){var v=attrs[k];if(k==='class')e.className=v;else if(k.indexOf('on')===0)e[k]=v;else if(k==='value')e.value=v;else e.setAttribute(k,v)}
-for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c===null||c===false||c===undefined)continue;e.appendChild(typeof c==='string'?document.createTextNode(c):c)}return e}
+function add(c){if(c===null||c===false||c===undefined)return;if(Array.isArray(c)){c.forEach(add);return}e.appendChild(typeof c==='string'?document.createTextNode(c):c)}
+for(var i=2;i<arguments.length;i++)add(arguments[i]);return e}
 var SLOTS=[['m','صباحًا'],['n','ظهرًا'],['e','ليلًا']];
 var scr='home',msg='',confirmId='',editId='',tmp={name:'',cat:'',daily:true,t:{m:false,n:false,e:false},food:'',nn:'',sel:0,code:'',paste:''};
 function go(s){scr=s;msg='';confirmId='';window.scrollTo(0,0);render()}
